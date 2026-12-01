@@ -149,8 +149,7 @@ async function loadTransactions() {
   if (!currentAccount) return;
   const { data: txs } = await dbSelect('transactions', {
     eq: { account_id: currentAccount.id },
-    order: { column: 'created_at', ascending: false },
-    limit: 10
+    order: { column: 'created_at', ascending: false }
   });
 
   loadedTransactions = txs || [];
@@ -197,8 +196,8 @@ function renderTransactions() {
     if (loadedTransactions.length > 2) {
       toggleWrap.classList.remove('hidden');
       toggleBtn.textContent = txVisibleLimit === 2
-        ? `View more (${Math.min(loadedTransactions.length, 10)} total)`
-        : 'Show less';
+        ? `View All (${loadedTransactions.length})`
+        : 'Show Less';
     } else {
       toggleWrap.classList.add('hidden');
     }
@@ -206,7 +205,7 @@ function renderTransactions() {
 }
 
 window.toggleTransactionsView = () => {
-  txVisibleLimit = txVisibleLimit === 2 ? 10 : 2;
+  txVisibleLimit = txVisibleLimit === 2 ? loadedTransactions.length : 2;
   renderTransactions();
 };
 

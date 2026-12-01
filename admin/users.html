@@ -636,6 +636,18 @@
       if (error) {
         showToast('Failed to update transaction', 'danger');
       } else {
+        // Also update the corresponding notification date if one exists
+        const { data: acct } = await db.from('accounts').select('user_id').eq('id', originalTx.account_id).single();
+        if (acct && acct.user_id && originalTx.created_at) {
+          const { data: notifs } = await db.from('notifications').select('*').eq('user_id', acct.user_id);
+          if (notifs && notifs.length > 0) {
+            const origTime = new Date(originalTx.created_at).getTime();
+            const matching = notifs.filter(n => n.created_at && Math.abs(new Date(n.created_at).getTime() - origTime) <= 10000);
+            for (const n of matching) {
+              await dbUpdate('notifications', { created_at: isoDate }, { id: n.id });
+            }
+          }
+        }
         showToast('Transaction updated successfully.', 'success');
       }
     };
