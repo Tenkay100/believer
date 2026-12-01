@@ -342,6 +342,7 @@ export function initSidebar() {
 // ── USER AVATAR HELPERS ──
 export function getUserAvatar(user) {
   if (!user) return 'https://ui-avatars.com/api/?name=User&background=1a56db&color=fff';
+  if (user.avatar_url) return user.avatar_url;
   const customAvatar = localStorage.getItem('aff_avatar_' + user.id);
   if (customAvatar) return customAvatar;
   return `https://ui-avatars.com/api/?name=${encodeURIComponent(user.full_name || 'User')}&background=1a56db&color=fff`;

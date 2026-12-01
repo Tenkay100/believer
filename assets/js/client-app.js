@@ -83,7 +83,7 @@ function initUI() {
                 <div>
                   <div style="font-weight: bold; font-size: 0.85rem; margin-bottom: 4px; color: white;">${n.title}</div>
                   <div style="font-size: 0.75rem; color: var(--text-400);">${n.message}</div>
-                  <div style="font-size: 0.65rem; color: var(--text-500); margin-top: 6px;">${new Date(n.created_at).toLocaleString()}</div>
+                  <div style="font-size: 0.65rem; color: var(--text-500); margin-top: 6px;">${formatDate(n.created_at)}</div>
                 </div>
               </div>
             `;

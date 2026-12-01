@@ -214,7 +214,7 @@
         const reader = new FileReader();
         reader.onload = (ev) => {
           const img = new Image();
-          img.onload = () => {
+          img.onload = async () => {
             const canvas = document.createElement('canvas');
             const maxDim = 256;
             let w = img.width;
@@ -226,6 +226,14 @@
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, w, h);
             const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+
+            const { error } = await dbUpdate('users', { avatar_url: dataUrl }, { id: currentUser.id });
+            if (error) {
+              showToast('Failed to save profile picture.', 'danger');
+              return;
+            }
+            currentUser.avatar_url = dataUrl;
+            Storage.set('user_profile', currentUser);
             saveUserAvatar(currentUser.id, dataUrl);
             document.getElementById('prof-avatar-preview').src = dataUrl;
             document.getElementById('user-avatar').src = dataUrl;
@@ -237,7 +245,14 @@
       });
 
       // Handle Profile Picture Remove
-      document.getElementById('prof-avatar-remove').addEventListener('click', () => {
+      document.getElementById('prof-avatar-remove').addEventListener('click', async () => {
+        const { error } = await dbUpdate('users', { avatar_url: null }, { id: currentUser.id });
+        if (error) {
+          showToast('Failed to remove profile picture.', 'danger');
+          return;
+        }
+        currentUser.avatar_url = null;
+        Storage.set('user_profile', currentUser);
         removeUserAvatar(currentUser.id);
         const defaultAvatar = getUserAvatar(currentUser);
         document.getElementById('prof-avatar-preview').src = defaultAvatar;
