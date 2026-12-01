@@ -18,15 +18,22 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function initUI() {
+  const avatarUrl = getUserAvatar(currentUser);
   document.getElementById('user-name').textContent = currentUser.full_name;
   document.getElementById('card-name').textContent = currentUser.full_name;
-  document.getElementById('user-avatar').src = getUserAvatar(currentUser);
+  document.getElementById('user-avatar').src = avatarUrl;
+  const dashAvatar = document.getElementById('dashboard-avatar');
+  if (dashAvatar) dashAvatar.src = avatarUrl;
 
   const hour = new Date().getHours();
   const timeGreeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greetingTitle = document.getElementById('greeting-title');
+  if (greetingTitle) {
+    greetingTitle.textContent = `${timeGreeting}, ${currentUser.full_name}!`;
+  }
   const greetingEl = document.getElementById('greeting-subtitle');
   if (greetingEl) {
-    greetingEl.textContent = `${timeGreeting}, ${currentUser.full_name}! Welcome back. Here is your financial summary.`;
+    greetingEl.textContent = `Welcome back. Here is your financial summary.`;
   }
 
   if (sessionStorage.getItem('just_logged_in')) {
