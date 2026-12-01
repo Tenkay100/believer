@@ -24,6 +24,8 @@ function initUI() {
   document.getElementById('user-avatar').src = avatarUrl;
   const dashAvatar = document.getElementById('dashboard-avatar');
   if (dashAvatar) dashAvatar.src = avatarUrl;
+  const topbarAvatar = document.getElementById('topbar-avatar');
+  if (topbarAvatar) topbarAvatar.src = avatarUrl;
 
   const hour = new Date().getHours();
   const timeGreeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
