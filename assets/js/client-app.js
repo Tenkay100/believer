@@ -1,10 +1,12 @@
 // ── CLIENT APP LOGIC ──
 import { requireAuth, logout, getStoredProfile } from './auth.js';
 import { dbSelect, dbInsert, dbUpdate, subscribeToTable, getSupabase } from './firebase.js';
-import { formatCurrency, getCurrencySymbol, formatDate, maskAccountNumber, showToast, animateCounter, generateSwiftRef, initSidebar, getUserAvatar } from './utils.js';
+import { formatCurrency, getCurrencySymbol, formatDate, formatDateTime, maskAccountNumber, showToast, animateCounter, generateSwiftRef, initSidebar, getUserAvatar } from './utils.js';
 
 let currentUser = null;
 let currentAccount = null;
+let loadedTransactions = [];
+let txVisibleLimit = 2;
 
 document.addEventListener('DOMContentLoaded', async () => {
   currentUser = await requireAuth(['client', 'admin', 'super_admin']);
@@ -83,7 +85,7 @@ function initUI() {
                 <div>
                   <div style="font-weight: bold; font-size: 0.85rem; margin-bottom: 4px; color: white;">${n.title}</div>
                   <div style="font-size: 0.75rem; color: var(--text-400);">${n.message}</div>
-                  <div style="font-size: 0.65rem; color: var(--text-500); margin-top: 6px;">${formatDate(n.created_at)}</div>
+                  <div style="font-size: 0.65rem; color: var(--text-500); margin-top: 6px;">${formatDateTime(n.created_at)}</div>
                 </div>
               </div>
             `;
@@ -148,18 +150,27 @@ async function loadTransactions() {
   const { data: txs } = await dbSelect('transactions', {
     eq: { account_id: currentAccount.id },
     order: { column: 'created_at', ascending: false },
-    limit: 5
+    limit: 10
   });
 
+  loadedTransactions = txs || [];
+  renderTransactions();
+}
+
+function renderTransactions() {
   const list = document.getElementById('tx-list');
+  const toggleWrap = document.getElementById('tx-toggle-wrap');
+  const toggleBtn = document.getElementById('tx-toggle-btn');
   list.innerHTML = '';
 
-  if (!txs || txs.length === 0) {
+  if (loadedTransactions.length === 0) {
     list.innerHTML = `<div class="text-center p-24 text-muted text-sm">No recent transactions</div>`;
+    if (toggleWrap) toggleWrap.classList.add('hidden');
     return;
   }
 
-  txs.forEach(tx => {
+  const visibleTxs = loadedTransactions.slice(0, txVisibleLimit);
+  visibleTxs.forEach(tx => {
     const isCredit = tx.type === 'credit' || tx.type === 'interest';
     const amountClass = isCredit ? 'credit' : 'debit';
     const sign = isCredit ? '+' : '-';
@@ -175,13 +186,29 @@ async function loadTransactions() {
       <div class="tx-icon ${iconClass}"><i class="ph-bold ${icon}"></i></div>
       <div class="tx-info">
         <div class="tx-name">${tx.description || 'Transaction'}</div>
-        <div class="tx-date">${formatDate(tx.created_at)} • ${tx.status}</div>
+        <div class="tx-date">${formatDateTime(tx.created_at)} • ${tx.status}</div>
       </div>
       <div class="tx-amount ${amountClass}">${sign}${formatCurrency(tx.amount, currentAccount.currency)}</div>
     `;
     list.appendChild(item);
   });
+
+  if (toggleWrap && toggleBtn) {
+    if (loadedTransactions.length > 2) {
+      toggleWrap.classList.remove('hidden');
+      toggleBtn.textContent = txVisibleLimit === 2
+        ? `View more (${Math.min(loadedTransactions.length, 10)} total)`
+        : 'Show less';
+    } else {
+      toggleWrap.classList.add('hidden');
+    }
+  }
 }
+
+window.toggleTransactionsView = () => {
+  txVisibleLimit = txVisibleLimit === 2 ? 10 : 2;
+  renderTransactions();
+};
 
 function initChart() {
   const ctx = document.getElementById('spendingChart');
@@ -251,11 +278,24 @@ function initChart() {
 
 // Global actions
 window.downloadStatement = () => {
+  if (!loadedTransactions || loadedTransactions.length === 0) {
+    showToast('No transactions available to download.', 'info');
+    return;
+  }
   showToast('Preparing your statement...', 'info');
   setTimeout(() => {
-    const csvContent = "data:text/csv;charset=utf-8,Date,Description,Amount,Status\n" +
-      "2026-05-12,Mobile Check Deposit,150.00,Completed\n" +
-      "2026-05-11,Spotify Premium,-10.99,Completed\n";
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = loadedTransactions.slice(0, 10).map(tx => {
+      const isCredit = tx.type === 'credit' || tx.type === 'interest';
+      const signedAmount = `${isCredit ? '+' : '-'}${Number(tx.amount || 0).toFixed(2)}`;
+      return [
+        escapeCsv(formatDateTime(tx.created_at)),
+        escapeCsv(tx.description || 'Transaction'),
+        escapeCsv(signedAmount),
+        escapeCsv(tx.status || '')
+      ].join(',');
+    });
+    const csvContent = "data:text/csv;charset=utf-8,Date,Description,Amount,Status\n" + rows.join("\n");
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
@@ -264,7 +304,7 @@ window.downloadStatement = () => {
     link.click();
     document.body.removeChild(link);
     showToast('Statement downloaded.', 'success');
-  }, 1500);
+  }, 500);
 };
 
 window.submitWithdrawal = async () => {
